@@ -1,0 +1,166 @@
+Implement Load Balancing on Compute Engine: Challenge Lab
+
+export REGION=asia-south1
+export ZONE=asia-south1-a
+
+//PRE-TASKS CONFIG
+
+//SETEA EL ID DEL PROYECTO, NO SIEMPRE ES NECESARIO
+gcloud config set project PROJECT-ID
+
+//Task 1. Create multiple web server instances
+
+//CREA LA 1ERA VM
+gcloud compute instances create web1 \
+    --zone=asia-south1-a \
+    --tags=network-lb-tag \
+    --machine-type=e2-small \
+    --image-family=debian-12 \
+    --image-project=debian-cloud \
+    --metadata=startup-script='#!/bin/bash
+      apt-get update
+      apt-get install apache2 -y
+      service apache2 restart
+      echo "<h3>Web Server: web1</h3>" | tee /var/www/html/index.html'
+
+//CREA LA 2DA VM
+gcloud compute instances create web2 \
+    --zone=asia-south1-a \
+    --tags=network-lb-tag \
+    --machine-type=e2-small \
+    --image-family=debian-12 \
+    --image-project=debian-cloud \
+    --metadata=startup-script='#!/bin/bash
+      apt-get update
+      apt-get install apache2 -y
+      service apache2 restart
+      echo "<h3>Web Server: web2</h3>" | tee /var/www/html/index.html'
+
+//CREA LA 3RA VM
+gcloud compute instances create web3 \
+    --zone=asia-south1-a  \
+    --tags=network-lb-tag \
+    --machine-type=e2-small \
+    --image-family=debian-12 \
+    --image-project=debian-cloud \
+    --metadata=startup-script='#!/bin/bash
+      apt-get update
+      apt-get install apache2 -y
+      service apache2 restart
+      echo "<h3>Web Server: web3</h3>" | tee /var/www/html/index.html'
+
+//REVISAR QUE LAS 3 VM ESTÉN CREADAS
+gcloud compute instances list
+
+//Task 2. Configure the load balancing service
+
+//CREA LA REGLA DE FIREWALL PARA ACCESO A HTTP
+gcloud compute firewall-rules create www-firewall-network-lb \
+    --target-tags network-lb-tag \
+    --allow tcp:80
+
+//CREA UNA IP DE ACCESO
+gcloud compute addresses create network-lb-ip-1 \
+    --region asia-south1
+
+//CREA EL HEALTH-CHECK
+gcloud compute http-health-checks create basic-check
+
+//CREA UN POOL QUE USAR EL HEALTH-CHECK
+gcloud compute target-pools create www-pool \
+    --region asia-south1 \
+    --http-health-check basic-check
+
+//AGREGA LAS INSTANCIAS DE VM EN EL POOL, PUEDE PREGUNTAR LA ZONA DE LAS INSTANCIAS
+gcloud compute target-pools add-instances www-pool \
+    --instances web1,web2,web3
+
+//CREA LA REGLA DE FORDWARDING
+gcloud compute forwarding-rules create www-rule \
+    --region asia-south1 \
+    --ports 80 \
+    --address network-lb-ip-1 \
+    --target-pool www-pool
+
+//Task 3. Create an HTTP load balancer
+
+//MUESTRA LA CONFIGURACIÓN DE FORWARDING
+gcloud compute forwarding-rules describe www-rule \
+    --region asia-south1
+
+//MINI SCRIPT PARA REVISAR CONEXIÓN A LAS INSTANCIAS
+IPADDRESS=$(gcloud compute forwarding-rules describe www-rule --region asia-south1 --format="json" | jq -r .IPAddress)
+echo $IPADDRESS
+while true; do curl -m1 $IPADDRESS; done
+
+//CREA EL TEMPLATE DE LOAD BALANCER, CON SCRIPT PARA INSTALAR APACHE
+gcloud compute instance-templates create lb-backend-template \
+   --region=asia-south1 \
+   --network=default \
+   --subnet=default \
+   --tags=allow-health-check \
+   --machine-type=e2-medium \
+   --image-family=debian-12 \
+   --image-project=debian-cloud
+   --metadata=startup-script='#! /bin/bash
+    apt-get update
+    apt-get install -y apache2
+    echo "<h1>Hello from $(hostname)</h1>" | tee /var/www/html/index.html
+    systemctl restart apache2'
+
+//CREA UN GRUPO ADMINISTRADO DE INSTANCIAS USANDO EL TEMPLATE ANTERIOR
+gcloud compute instance-groups managed create lb-backend-group \
+   --template=lb-backend-template \
+   --size=2 \
+   --zone=asia-south1-a
+
+//HABILITA EL HEALTH-CHECK EN EL FIREWALL
+gcloud compute firewall-rules create fw-allow-health-check \
+  --network=default \
+  --action=allow \
+  --direction=ingress \
+  --source-ranges=130.211.0.0/22,35.191.0.0/16 \
+  --target-tags=allow-health-check \
+  --rules=tcp:80
+
+//SE CREA LA IP EXTERNA GLOBAL
+gcloud compute addresses create lb-ipv4-1 \
+  --ip-version=IPV4 \
+  --global
+
+//OBTIENE LA IP EXTERNA GLOBAL CREADA EN EL PASO ANTERIOR
+gcloud compute addresses describe lb-ipv4-1 \
+  --format="get(address)" \
+  --global
+
+//CREA UN ACCESO HTTP AL HEALTH-CHECK
+gcloud compute health-checks create http http-basic-check \
+  --port 80
+
+//CREA UN ACCESO AL SERVICIO DE BACKEND
+gcloud compute backend-services create web-backend-service \
+  --protocol=HTTP \
+  --port-name=http \
+  --health-checks=http-basic-check \
+  --global
+
+//AGREGA EL SERVICIO CREADO EN EN PASO ANTERIOR
+gcloud compute backend-services add-backend web-backend-service \
+  --instance-group=lb-backend-group \
+  --instance-group-zone=asia-south1-a \
+  --global
+
+//CREA UN MAPA DE URLs
+gcloud compute url-maps create web-map-http \
+    --default-service web-backend-service
+
+//CREA UN PROXY HTTP
+gcloud compute target-http-proxies create http-lb-proxy \
+    --url-map web-map-http
+
+//CREA UNA NUEVA REGLA DE FORDWARING USANDO EL PROXY CREADO EN EL PASO ANTERIOR
+gcloud compute forwarding-rules create http-content-rule \
+   --address=lb-ipv4-1\
+   --global \
+   --target-http-proxy=http-lb-proxy \
+   --ports=80
