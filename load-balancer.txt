@@ -68,8 +68,8 @@ gcloud compute http-health-checks create http-basic-check
 
 //CREA UN POOL QUE USAR EL HEALTH-CHECK
 gcloud compute target-pools create www-pool \
-    --region asia-south1 \
-    --http-health-check basic-check
+    --region $REGION \
+    --http-health-check http-basic-check
 
 //AGREGA LAS INSTANCIAS DE VM EN EL POOL, PUEDE PREGUNTAR LA ZONA DE LAS INSTANCIAS
 gcloud compute target-pools add-instances www-pool \
