@@ -101,10 +101,11 @@ gcloud compute instance-templates create lb-backend-template \
    --tags=allow-health-check \
    --machine-type=e2-medium \
    --image-family=debian-12 \
-   --image-project=debian-cloud
-   --metadata=startup-script='#! /bin/bash
+   --image-project=debian-cloud \
+   --metadata=startup-script='#!/bin/bash
     apt-get update
     apt-get install -y apache2
+    sudo service apache2 restart
     echo "<h1>Hello from $(hostname)</h1>" | tee /var/www/html/index.html
     systemctl restart apache2'
 
