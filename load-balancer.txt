@@ -52,12 +52,12 @@ gcloud compute instances create web3 \
 //REVISAR QUE LAS 3 VM ESTÉN CREADAS
 gcloud compute instances list
 
-//Task 2. Configure the load balancing service
-
 //CREA LA REGLA DE FIREWALL PARA ACCESO A HTTP
 gcloud compute firewall-rules create www-firewall-network-lb \
     --target-tags network-lb-tag \
     --allow tcp:80
+
+//Task 2. Configure the load balancing service
 
 //CREA UNA IP DE ACCESO
 gcloud compute addresses create network-lb-ip-1 \
