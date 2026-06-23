@@ -64,7 +64,7 @@ gcloud compute addresses create network-lb-ip-1 \
     --region asia-south1
 
 //CREA EL HEALTH-CHECK
-gcloud compute http-health-checks create basic-check
+gcloud compute http-health-checks create http-basic-check
 
 //CREA UN POOL QUE USAR EL HEALTH-CHECK
 gcloud compute target-pools create www-pool \
