@@ -1,7 +1,7 @@
 Implement Load Balancing on Compute Engine: Challenge Lab
 
-export REGION=asia-south1
-export ZONE=asia-south1-a
+export REGION=$REGION
+export ZONE=$ZONE
 
 //PRE-TASKS CONFIG
 
@@ -12,7 +12,7 @@ gcloud config set project PROJECT-ID
 
 //CREA LA 1ERA VM
 gcloud compute instances create web1 \
-    --zone=asia-south1-a \
+    --zone=$ZONE \
     --tags=network-lb-tag \
     --machine-type=e2-small \
     --image-family=debian-12 \
@@ -25,7 +25,7 @@ gcloud compute instances create web1 \
 
 //CREA LA 2DA VM
 gcloud compute instances create web2 \
-    --zone=asia-south1-a \
+    --zone=$ZONE \
     --tags=network-lb-tag \
     --machine-type=e2-small \
     --image-family=debian-12 \
@@ -38,7 +38,7 @@ gcloud compute instances create web2 \
 
 //CREA LA 3RA VM
 gcloud compute instances create web3 \
-    --zone=asia-south1-a  \
+    --zone=$ZONE  \
     --tags=network-lb-tag \
     --machine-type=e2-small \
     --image-family=debian-12 \
@@ -61,7 +61,7 @@ gcloud compute firewall-rules create www-firewall-network-lb \
 
 //CREA UNA IP DE ACCESO
 gcloud compute addresses create network-lb-ip-1 \
-    --region asia-south1
+    --region $REGION
 
 //CREA EL HEALTH-CHECK
 gcloud compute http-health-checks create http-basic-check
@@ -77,7 +77,7 @@ gcloud compute target-pools add-instances www-pool \
 
 //CREA LA REGLA DE FORDWARDING
 gcloud compute forwarding-rules create www-rule \
-    --region asia-south1 \
+    --region $REGION \
     --ports 80 \
     --address network-lb-ip-1 \
     --target-pool www-pool
@@ -86,16 +86,18 @@ gcloud compute forwarding-rules create www-rule \
 
 //MUESTRA LA CONFIGURACIÓN DE FORWARDING
 gcloud compute forwarding-rules describe www-rule \
-    --region asia-south1
+    --region $REGION
 
 //MINI SCRIPT PARA REVISAR CONEXIÓN A LAS INSTANCIAS
-IPADDRESS=$(gcloud compute forwarding-rules describe www-rule --region asia-south1 --format="json" | jq -r .IPAddress)
+IPADDRESS=$(gcloud compute forwarding-rules describe www-rule \
+  --region $REGION \
+  --format="json" | jq -r .IPAddress)
 echo $IPADDRESS
 while true; do curl -m1 $IPADDRESS; done
 
 //CREA EL TEMPLATE DE LOAD BALANCER, CON SCRIPT PARA INSTALAR APACHE
 gcloud compute instance-templates create lb-backend-template \
-   --region=asia-south1 \
+   --region=$REGION \
    --network=default \
    --subnet=default \
    --tags=allow-health-check \
@@ -113,7 +115,7 @@ gcloud compute instance-templates create lb-backend-template \
 gcloud compute instance-groups managed create lb-backend-group \
    --template=lb-backend-template \
    --size=2 \
-   --zone=asia-south1-a
+   --zone=$ZONE
 
 //HABILITA EL HEALTH-CHECK EN EL FIREWALL
 gcloud compute firewall-rules create fw-allow-health-check \
@@ -148,7 +150,7 @@ gcloud compute backend-services create web-backend-service \
 //AGREGA EL SERVICIO CREADO EN EN PASO ANTERIOR
 gcloud compute backend-services add-backend web-backend-service \
   --instance-group=lb-backend-group \
-  --instance-group-zone=asia-south1-a \
+  --instance-group-zone=$ZONE \
   --global
 
 //CREA UN MAPA DE URLs
