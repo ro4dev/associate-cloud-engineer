@@ -164,3 +164,9 @@ gcloud compute forwarding-rules create http-content-rule \
    --global \
    --target-http-proxy=http-lb-proxy \
    --ports=80
+
+
+https://dev.to/jay_sheth/how-to-set-up-a-global-http-load-balancer-on-google-cloud-step-by-step-with-screenshots-3ghi
+https://www.c-sharpcorner.com/article/building-a-web-server-cluster-with-load-balancing-on-google-cloud-platform/
+https://github.com/DhruvChaurasia3418/Google-CLoud-Jam-module-5/blob/main/Set%20Up%20Network%20and%20HTTP%20Load%20Balancers
+https://medium.com/@syedjawad07/deploying-a-network-load-balancer-on-google-cloud-platform-cdc7bfad09f1
